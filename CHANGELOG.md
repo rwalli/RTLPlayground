@@ -27,6 +27,10 @@
     English, Japanese and Chinese, save to flash merges the command log into the startup config and verifies the write,
     firmware images are checked in the browser before upload. #429
 
+- System
+  - Software watchdog: the timer tick resets the chip when the main loop has
+    not run for 10 s, e.g. after a hang that used to need a power cycle.
+
 ## Changed
 
 - Web UI

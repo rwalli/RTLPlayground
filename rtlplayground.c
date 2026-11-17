@@ -82,6 +82,9 @@ void crc16_bank1(__xdata uint8_t *v) __naked;
 #endif
 #define SYSTICK_TIMER2_VALUE (0x10000 - TIMER2_DIV)
 
+// Software watchdog: reset the chip when idle() has not run for this long
+#define WD_TIMEOUT (10 * SYS_TICK_HZ)
+
 __xdata uint8_t idle_ready;
 
 __code const uint8_t ownIP[] = { 192, 168, 2, 2 };
@@ -91,6 +94,7 @@ __code const uint8_t netmask[] = { 255, 255, 255, 0};
 __xdata struct uip_eth_addr uip_ethaddr;
 
 volatile __xdata uint32_t ticks;
+volatile __xdata uint16_t wd_ticks;
 __xdata uint8_t arp_age_secs;
 extern __xdata struct dhcp_state dhcp_state;
 
@@ -210,6 +214,10 @@ void isr_timer2(void) __interrupt(5)
 {
 	ticks++;
 	tick_pending = 1;
+
+	// Software watchdog, armed once the main loop runs
+	if (idle_ready && ++wd_ticks >= WD_TIMEOUT)
+		reset_chip();
 
 	// Clear TF2 & EXF2 by software
 	T2CON &= ~0xC0;
@@ -1218,6 +1226,7 @@ static void handle_tick(void)
 
 void idle(void)
 {
+	wd_ticks = 0;
 	if (!(tick_pending || rx_irq || link_irq || cmd_available)) {
 		health_sleep_start();
 		PCON |= 1;
