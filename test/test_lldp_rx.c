@@ -249,7 +249,8 @@ static void t_pool_and_eviction(void)
 	lldp_init();
 	for (i = 0; i < LLDP_NB_MAX + 2; i++) {
 		mac[5] = i + 1;
-		simple(4, mac, "p", "n", 100 + i);
+		/* at most LLDP_NB_PER_PORT_MAX per port: fill ports 4..7, newcomers on 3 */
+		simple(i < LLDP_NB_MAX ? 4 + i % 4 : 3, mac, "p", "n", 100 + i);
 		lldp_receive();
 	}
 	CHECK(live() == LLDP_NB_MAX, "the pool holds LLDP_NB_MAX entries");
@@ -279,7 +280,7 @@ static void t_json(void)
 	slen = 0;
 	lldp_neighbors_to_html();
 	outbuf[slen] = 0;
-	CHECK(strcmp((char *)outbuf, ",\"neighbors\":[{\"port\":5,\"chassis\":\"02:00:00:00:00:01\",\"portId\":\"e.th\",\"sysName\":\"ho.st\",\"ttl\":120}]") == 0,
+	CHECK(strcmp((char *)outbuf, ",\"neighbors\":[{\"port\":5,\"chassis\":\"02:00:00:00:00:01\",\"portId\":\"e.th\",\"sysName\":\"ho.st\",\"portDesc\":\"\",\"mgmtAddr\":\"\",\"caps\":0,\"pvid\":0,\"mtu\":0,\"agg\":0,\"warn\":0,\"ttl\":120,\"age\":0}]") == 0,
 	      "neighbour JSON shape, port in the physical numbering");
 	lldp_init();
 	for (i = 0; i < LLDP_NB_MAX; i++) {
