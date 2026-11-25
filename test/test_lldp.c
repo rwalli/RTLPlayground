@@ -225,9 +225,9 @@ int main(void)
 
 	reset(true, 0x01ff);
 	lldp_rx_port_status = 0xffff & ~((uint16_t)1 << 7);
-	CHECK(frame(7, LLDP_PORT_ID_SUBTYPE_MAC, (const char *)ap_mac, MAC_ADDR_LEN) && lldp_nb[0].ttl == 0,
+	CHECK(frame(7, LLDP_CHASSIS_ID_TLV_SUBTYPE, (const char *)ap_mac, MAC_ADDR_LEN, LLDP_PORT_ID_SUBTYPE_MAC, (const char *)ap_mac, MAC_ADDR_LEN) && lldp_nb[0].ttl == 0,
 	      "L17 a frame on a port that is not listening is taken and dropped");
-	CHECK(frame(8, LLDP_PORT_ID_SUBTYPE_MAC, (const char *)ap_mac, MAC_ADDR_LEN) && lldp_nb[0].port == 8,
+	CHECK(frame(8, LLDP_CHASSIS_ID_TLV_SUBTYPE, (const char *)ap_mac, MAC_ADDR_LEN, LLDP_PORT_ID_SUBTYPE_MAC, (const char *)ap_mac, MAC_ADDR_LEN) && lldp_nb[0].port == 8,
 	      "L18 while a listening port still fills the table");
 	lldp_rx_port_status = 0xffff;
 	put(0, 7, 120);
