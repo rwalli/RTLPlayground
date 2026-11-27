@@ -3147,8 +3147,8 @@ function portsLldp() {
             tip[n.port] = (tip[n.port] ? tip[n.port] + "\n" : "") + (n.sysName || n.chassis) + " (" + n.portId + ")";
         });
         S.ports.forEach(function(p) {
-            var el = $("plink" + (p.portNum - 1));
-            if (el) el.title = tip[p.portNum] ? "LLDP: " + tip[p.portNum] : "";
+            var el = $("plink" + (p.port - 1));
+            if (el) el.title = tip[p.port] ? "LLDP: " + tip[p.port] : "";
         });
     }).catch(function() {});
 }
@@ -4583,7 +4583,7 @@ function lldpLoad() {
                 h("input", {
                     type: "checkbox",
                     onchange: function() {
-                        postCmd("port " + p.portNum + " lldp " + (this.checked ? "listen" : "ignore"))
+                        postCmd("port " + p.port + " lldp " + (this.checked ? "listen" : "ignore"))
                             .then(function() {
                                 setTimeout(lldpLoad, 300)
                             }).catch(function() {});
@@ -4592,7 +4592,7 @@ function lldpLoad() {
             ]);
             rx.firstChild.checked = p.listening;
             tr.insertCell().appendChild(rx);
-            var c = cnt[p.portNum] || {};
+            var c = cnt[p.port] || {};
             ["tx", "rx", "discarded", "ageouts"].forEach(function(k) {
                 tr.insertCell().textContent = c[k] == null ? "-" : c[k]
             });
