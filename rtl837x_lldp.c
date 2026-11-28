@@ -32,6 +32,7 @@ static __xdata uint8_t lldp_ttr[MACHINE_MAX_PORT + 1];
 static __xdata uint8_t lldp_fast[MACHINE_MAX_PORT + 1];
 static __xdata uint16_t lldp_new;
 __xdata uint16_t lldp_logical_port_status = 0xffff;
+__xdata uint16_t lldp_rx_port_status = 0xffff;
 __xdata struct lldp_neighbor lldp_nb[LLDP_NB_MAX];
 __xdata struct lldp_port_counters lldp_cnt[LLDP_PORTS];
 __xdata uint16_t lldp_uptime_s;
@@ -550,6 +551,8 @@ bool lldp_receive(void) __banked __reentrant
     lldp_tmp.port = ((uint8_t)HTONS(LLDP_RX_TAG->pmask)) & 0x0f;
     if (!MACHINE_PORT_VALID(lldp_tmp.port))
         return true;
+    if (!(((uint16_t)1 << lldp_tmp.port) & lldp_rx_port_status))
+        return true;
     lldp_cnt[lldp_tmp.port].rx++;
     lldp_tmp.ttl = LLDP_TTL_TTL_SECONDS;
     lldp_tmp.seen = lldp_uptime_s;
@@ -829,6 +832,16 @@ uint8_t lldp_neighbor_count(void) __banked __reentrant
             n++;
     }
     return n;
+}
+
+void lldp_forget_port(uint8_t port) __banked __reentrant
+{
+    uint8_t i;
+
+    for (i = 0; i < LLDP_NB_MAX; i++) {
+        if (lldp_nb[i].port == port)
+            lldp_nb[i].ttl = 0;
+    }
 }
 
 void lldp_show(void) __banked __reentrant
