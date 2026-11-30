@@ -298,7 +298,6 @@ var LANG = {
         sy_pw_note: "Takes effect immediately; save to flash to keep it after reboot.",
         sy_console: "Console",
         sy_cmd: "CLI command...",
-        sy_send: "Send",
         sy_big: "Enlarge",
         sy_startup: "Startup configuration",
         sy_replayed: "replayed on every boot",
@@ -631,7 +630,6 @@ var LANG = {
         sy_pw_note: "即時に反映されます。再起動後も保持するにはフラッシュに保存してください。",
         sy_console: "コンソール",
         sy_cmd: "CLI コマンド...",
-        sy_send: "送信",
         sy_big: "拡大",
         sy_startup: "起動設定",
         sy_replayed: "起動のたびに再実行されます",
@@ -996,7 +994,6 @@ var LANG = {
         sy_pw_note: "立即生效；如需重启后保留请保存到 Flash。",
         sy_console: "控制台",
         sy_cmd: "CLI 命令...",
-        sy_send: "发送",
         sy_big: "放大",
         sy_startup: "启动配置",
         sy_replayed: "每次启动时重新执行",
@@ -1328,7 +1325,6 @@ var LANG = {
         sy_pw_note: "Toma efecto inmediatamente; guarda en flash para conservarla tras el reinicio.",
         sy_console: "Consola",
         sy_cmd: "Comando de CLI...",
-        sy_send: "Enviar",
         sy_big: "Ampliar",
         sy_startup: "Configuración de inicio",
         sy_replayed: "reaplicada en cada arranque",
@@ -1738,7 +1734,6 @@ var LANG = {
         sy_pw_note: "Prends effet immédiatement; Sauvegardez en flash afin de conserver la configuration lors du redémarrage.",
         sy_console: "Console",
         sy_cmd: "Ligne de commande...",
-        sy_send: "Envoyer",
         sy_big: "Agrandir",
         sy_startup: "Configuration de démarrage",
         sy_replayed: "Rejouée à chaque redémarrage",
@@ -2128,7 +2123,6 @@ var LANG = {
         sy_pw_note: "Wirkt sofort; im Flash speichern, damit es nach einem Neustart erhalten bleibt.",
         sy_console: "Konsole",
         sy_cmd: "CLI-Befehl...",
-        sy_send: "Senden",
         sy_big: "Vergrößern",
         sy_startup: "Startkonfiguration",
         sy_replayed: "wird bei jedem Start ausgeführt",
@@ -4907,7 +4901,9 @@ $("sy-pwapply").addEventListener("click", function() {
 var syHist = [], syIdx = 0, syDraft = "";
 // filled from the C sources by tools/cli_help.py
 var SY_HELP = "@CLI_HELP@", SY_WORDS = "@CLI_WORDS@";
-$("sy-send").addEventListener("click", sysConsole);
+$("sy-term").addEventListener("click", function() {
+    if (!getSelection().toString()) $("sy-cmd").focus();
+});
 $("sy-big").addEventListener("click", function() {
     var c = $("sy-concard");
     if (c.classList.toggle("big")) c.scrollIntoView({block: "start"});
@@ -4933,28 +4929,22 @@ function sysConsole() {
     if (!c) return;
     if (syHist[syHist.length - 1] !== c) syHist.push(c);
     syIdx = syHist.length;
-    var out = $("sy-cout");
+    syOut("> " + c);
     api("/cmd", {
         method: "POST",
         body: c
     }).then(function(r) {
-        var body = r.body.replace(/\s+$/, "");
-        out.textContent += "> " + c + "\n";
-        if (body) out.textContent += body + "\n";
-        else out.textContent += (r.ok ? "OK" : "ERROR " + r.status) + "\n";
-        if (out.textContent.length > 20000) out.textContent = out.textContent.slice(-16000);
-        out.scrollTop = out.scrollHeight;
+        syOut(r.body.replace(/\s+$/, "") || (r.ok ? "OK" : "ERROR " + r.status));
         if (r.ok && isConfCmd(c)) setDirty(true);
-    }).catch(function(e) {
-        out.textContent += "> " + c + "\n" + e + "\n"
-    });
+    }).catch(syOut);
     $("sy-cmd").value = "";
 }
 
 function syOut(s) {
-    var out = $("sy-cout");
+    var out = $("sy-cout"), term = $("sy-term");
     out.textContent += s + "\n";
-    out.scrollTop = out.scrollHeight;
+    if (out.textContent.length > 20000) out.textContent = out.textContent.slice(-16000);
+    term.scrollTop = term.scrollHeight;
 }
 
 function syHelp(w) {
