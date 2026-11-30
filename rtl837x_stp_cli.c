@@ -231,5 +231,5 @@ times:
 	return;
 err:
 	err_status = ERR_INVALID_ARGUMENT;
-	print_string("Error: stp on|off|status|clear | prio <0-15> | hello <1-10> | maxage <6-40> | fwd <4-30> | txhold <1-10> | version rstp|stp | pathcost long|short | bpdu filter|flood | port <1-9>|lag <1-4> on|off|mcheck|edge|cost|prio|guard|filter ...\n");
+	print_string("Error: stp on|off|status|clear | prio <0-15> | hello <1-10> | maxage <6-40> | fwd <4-30> | txhold <1-10> | version (rstp|stp) | pathcost (long|short) | bpdu (filter|flood) | (port <1-9>|lag <1-4>) (on|off|mcheck|edge|cost|prio|guard|filter) ...\n");
 }

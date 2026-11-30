@@ -906,7 +906,7 @@ void parse_mirror(void)
 	return;
 
 err:
-	cmd_error("Port/command missing: mirror [status/off/<mirroring port> [port][t/r]]...\n");
+	cmd_error("Port/command missing: mirror [status|off|<mirroring port> [<port>[t|r]]...]\n");
 	return;
 }
 
@@ -1704,7 +1704,7 @@ void parse_storm(void)
 	return;
 
 err:
-	cmd_error("usage: storm [<port> bcast|mcast|ucast|umcast <rate> pps|kbps|off]\n");
+	cmd_error("usage: storm [<port> (bcast|mcast|ucast|umcast) (<rate> (pps|kbps)|off)]\n");
 }
 
 void parse_syslog(void)
