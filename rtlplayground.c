@@ -84,6 +84,9 @@ void crc16_bank1(__xdata uint8_t *v) __naked;
 #endif
 #define SYSTICK_TIMER2_VALUE (0x10000 - TIMER2_DIV)
 
+// Software watchdog: reset the chip when idle() has not run for this long
+#define WD_TIMEOUT (10 * SYS_TICK_HZ)
+
 __xdata uint8_t idle_ready;
 
 __code const uint8_t ownIP[] = { 192, 168, 2, 2 };
@@ -93,7 +96,9 @@ __code const uint8_t netmask[] = { 255, 255, 255, 0};
 __xdata struct uip_eth_addr uip_ethaddr;
 
 volatile __xdata uint32_t ticks;
+volatile __xdata uint16_t wd_ticks;
 __xdata uint8_t arp_age_secs;
+__xdata uint16_t reboot_sec;
 extern __xdata struct dhcp_state dhcp_state;
 
 #define STP_CATCH_UP 8
@@ -154,6 +159,7 @@ __bit cmd_available;
 __xdata bool button_last;
 __xdata uint8_t button_sec_counter_last;
 volatile __bit tx_buf_empty;
+__bit reboot_pending;
 
 
 struct eth_in {
@@ -212,6 +218,10 @@ void isr_timer2(void) __interrupt(5)
 {
 	ticks++;
 	tick_pending = 1;
+
+	// Software watchdog, armed once the main loop runs
+	if (idle_ready && ++wd_ticks >= WD_TIMEOUT)
+		reset_chip();
 
 	// Clear TF2 & EXF2 by software
 	T2CON &= ~0xC0;
@@ -1004,7 +1014,7 @@ void handle_rx(void)
 		print_string(" MGMT-VLAN: "); print_short(management_vlan); write_char('\n');
 #endif
 		if ((stp_enabled || lacpEnabled) && uip_buf[0] == 0x01 && uip_buf[1] == 0x80
-			&& uip_buf[2] == 0xc2 && uip_buf[3] == 0x00 && uip_buf[4] == 0x00) {
+			&& uip_buf[2] == 0xc2 && uip_buf[3] == 0x00 && uip_buf[4] == 0x00 && uip_buf[5] != 0x0e) {
 			if (stp_enabled && uip_buf[5] == 0x00) {
 				stp_in();
 				if (uip_len) {
@@ -1014,6 +1024,7 @@ void handle_rx(void)
 			} else if (lacpEnabled && uip_buf[5] == 0x02) {
 				lacp_in();
 			}
+		} else if (lldp_enabled && lldp_receive()) {
 		} else if (igmpEnabled && uip_buf[0] == 0x01 && uip_buf[1] == 0x00 && uip_buf[2] == 0x5e // IPv4-MC packet?
 			&& igmp_packet_handler()) {
 			if (uip_len) {
@@ -1243,6 +1254,11 @@ static void handle_tick(void)
 		reg_write_m(RTL837X_REG_SEC_COUNTER);
 		reg_read_m(RTL837X_REG_SEC_COUNTER);
 
+		if (reboot_pending && !--reboot_sec) {
+			print_string("\nSCHEDULED REBOOT\n\n");
+			reset_chip();
+		}
+
 		// Check for button presses once a second
 		handle_button();
 		link_irq = 1;
@@ -1284,6 +1300,7 @@ static void handle_tick(void)
 
 void idle(void)
 {
+	wd_ticks = 0;
 	if (!(tick_pending || rx_irq || link_irq || cmd_available)) {
 		health_sleep_start();
 		PCON |= 1;
@@ -1669,6 +1686,7 @@ void main(void)
 
 	button_last = 0;
 	button_sec_counter_last = 0;
+	reboot_pending = 0;
 
 	machine_detected.isRTL8373 = 0;
 	machine_detected.isN = 0;
