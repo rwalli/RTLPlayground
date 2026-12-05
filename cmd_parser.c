@@ -569,7 +569,7 @@ void parse_lag(void)
 	}
 	return;
 err:
-	cmd_error("lag (show | <1-4> (d | [lacp] <port>...))\n");
+	cmd_error("lag (show | <1-4> (d | lacp off | [lacp] <port>...))\n");
 }
 
 
@@ -611,7 +611,7 @@ void parse_lag_hash(void)
 	port_lag_hash_set(group, hash);
 	return;
 err:
-	cmd_error("laghash <1-4> [smac|dmac|sip|dip|sport|dport]\n");
+	cmd_error("laghash <1-4> (spa|smac|dmac|sip|dip|sport|dport)...\n");
 }
 
 
@@ -716,7 +716,7 @@ void parse_vlan(void)
 	}
 	return;
 err:
-	cmd_error("vlan (<vlan-id>|show) [port][t]...\n");
+	cmd_error("vlan (show | <vlan-id> (mgmt | d | [<name>] [<port>[t]]...))\n");
 }
 
 
@@ -906,7 +906,7 @@ void parse_mirror(void)
 	return;
 
 err:
-	cmd_error("Port/command missing: mirror [status/off/<mirroring port> [port][t/r]]...\n");
+	cmd_error("Port/command missing: mirror [status|off|<mirroring port> [<port>[t|r]]...]\n");
 	return;
 }
 
@@ -915,7 +915,7 @@ void parse_port(void)
 {
 	if (cmd_words_len < 3) {
 		cmd_error("\nUsage:" \
-					 "\nport <port> [show|on|off]" \
+					 "\nport <port> [show|on|off|auto|5g|10g]" \
 					 "\nport <port> [10m|100m|1g|2g5|duplex] [half|full]" \
 					 "\nport <port> lldp [block|permit|ignore|listen]" \
 					 "\nport <port> cabletest [show]" \
@@ -1066,7 +1066,7 @@ void parse_mtu(void)
 	return;
 
 err:
-	cmd_error("mtu [port] [size]\n");
+	cmd_error("mtu (show | <port> <64-16383>)\n");
 	return;
 }
 
@@ -1159,7 +1159,7 @@ void parse_sfp(void)
 	handle_sfp();
 	return;
 err:
-	cmd_error("Usage:\n\ttsfp [<PORT> [1g|2g5|10g]]\n");
+	cmd_error("Usage:\n\tsfp [<PORT> (100m|1g|2g5|10g|auto)]\n");
 }
 
 
@@ -1709,7 +1709,7 @@ void parse_storm(void)
 	return;
 
 err:
-	cmd_error("usage: storm [<port> bcast|mcast|ucast|umcast <rate> pps|kbps|off]\n");
+	cmd_error("usage: storm [<port> (bcast|mcast|ucast|umcast) (<rate> (pps|kbps)|off)]\n");
 }
 
 void parse_syslog(void)
@@ -2073,7 +2073,7 @@ void cmd_parser(void) __banked
 				}
 				*dst = NUL;
 			} else {
-				cmd_error("hostname [name] - the name must not contain spaces\n");
+				cmd_error("no spaces in the name: hostname [<name>]\n");
 			}
 		} else if (cmd_compare(0, "stp")) {
 			stp_parse();
@@ -2087,7 +2087,7 @@ void cmd_parser(void) __banked
 			else if (cmd_compare(1, "off"))
 				lacp_off();
 			else
-				cmd_error("lacp (show | off); a group starts LACP with: lag <1-4> lacp <port>...\n");
+				cmd_error("lacp (show | off)\na group starts LACP with: lag <1-4> lacp <port>...\n");
 		} else if (cmd_compare(0, "pvid")) {
 			if (cmd_words_len == 3 && cmd_parse_port_separator(cmd_words_b[1]) != 0
 			    && atoi_short(cmd_words_b[2]) && atoi_results_short <= 4094)

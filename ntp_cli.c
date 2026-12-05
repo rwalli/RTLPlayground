@@ -116,5 +116,5 @@ void ntp_parse(void) __banked __reentrant
 	}
 err:
 	err_status = ERR_INVALID_ARGUMENT;
-	print_string("Error: ntp [on|off|server <name>|interval <1-1440>|timezone <+hh:mm>|dst off|eu|us]\n");
+	print_string("Error: ntp [on|off|server <name>|interval <1-1440>|timezone <+hh:mm>|dst (off|eu|us)]\n");
 }
