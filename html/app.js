@@ -4898,7 +4898,7 @@ $("sy-pwapply").addEventListener("click", function() {
         }).catch(function() {});
     });
 });
-var syHist = [], syIdx = 0, syDraft = "";
+var syHist = [], syIdx = 0, syDraft = "", syQ = Promise.resolve();
 // filled from the C sources by tools/cli_help.py
 var SY_HELP = "@CLI_HELP@", SY_WORDS = "@CLI_WORDS@";
 $("sy-term").addEventListener("click", function() {
@@ -4909,7 +4909,11 @@ $("sy-big").addEventListener("click", function() {
     if (c.classList.toggle("big")) c.scrollIntoView({block: "start"});
 });
 $("sy-cmd").addEventListener("keydown", function(e) {
-    if (e.key === "Enter") return sysConsole();
+    if (e.key === "Enter") {
+        sysConsole(this.value);
+        this.value = "";
+        return;
+    }
     if (e.key === "Tab" || e.key === "?") {
         e.preventDefault();
         if (e.key === "Tab") syComplete(this);
@@ -4923,21 +4927,32 @@ $("sy-cmd").addEventListener("keydown", function(e) {
     if (syIdx === syHist.length) syDraft = this.value;
     this.value = (syIdx = n) < syHist.length ? syHist[n] : syDraft;
 });
+// pasted lines run one by one; as in a terminal, a last line without newline stays at the prompt
+$("sy-cmd").addEventListener("paste", function(e) {
+    var v = this.value, l = (v.slice(0, this.selectionStart) + e.clipboardData.getData("text")).split(/\r?\n/);
+    if (l.length < 2) return;
+    e.preventDefault();
+    this.value = l[l.length - 1] + v.slice(this.selectionEnd);
+    this.selectionStart = this.selectionEnd = l.pop().length;
+    l.forEach(function(c) { sysConsole(c) });
+});
 
-function sysConsole() {
-    var c = $("sy-cmd").value.trim();
+// commands run one after the other
+function sysConsole(c) {
+    c = c.trim();
     if (!c) return;
     if (syHist[syHist.length - 1] !== c) syHist.push(c);
     syIdx = syHist.length;
-    syOut("> " + c);
-    api("/cmd", {
-        method: "POST",
-        body: c
+    syQ = syQ.then(function() {
+        syOut("> " + c);
+        return api("/cmd", {
+            method: "POST",
+            body: c
+        });
     }).then(function(r) {
         syOut(r.body.replace(/\s+$/, "") || (r.ok ? "OK" : "ERROR " + r.status));
         if (r.ok && isConfCmd(c)) setDirty(true);
     }).catch(syOut);
-    $("sy-cmd").value = "";
 }
 
 function syOut(s) {
