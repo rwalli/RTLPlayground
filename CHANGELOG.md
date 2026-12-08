@@ -4,6 +4,9 @@
 
 ## Added
 
+- CLI
+  - `reboot now`, `reboot in <minutes>`, `reboot cancel` and `reboot`: immediate or scheduled reboot.
+
 - Devices
   - Support the POE Plus S604GTP-2SX-SL (PCB marking `Hasivo RTL-4GT-2S+ V1.04`), an
     RTL8372 based 4x2.5G PoE + 2xSFP+ switch. The power LED (SYS LED, pad 28) is
@@ -21,11 +24,20 @@
     target selects single-IO flash reads (`flash_sio`). New machine target
     `MACHINE_2G5F4_10G2_V1_01`, see `doc/devices/2G5F4_10G2_V1.01.md`.
 
+- LLDP
+  - `port <n> lldp ignore|listen`: the receive half of the port's admin status, next to `block|permit`
+    for the transmit half; an ignored port drops its neighbours at once. `/lldp.json` reports
+    `listening` per port and the LLDP tab gets a second switch. #603
+
 - Web UI
   - Compress the embedded assets (minify + gzip) and switch to a single-page layout. #315
   - Replace the multi-page UI with a themed single-page app: light, dark and Selenized themes following the browser by default,
     English, Japanese and Chinese, save to flash merges the command log into the startup config and verifies the write,
     firmware images are checked in the browser before upload. #429
+
+- System
+  - Software watchdog: the timer tick resets the chip when the main loop has
+    not run for 10 s, e.g. after a hang that used to need a power cycle.
 
 ## Changed
 
@@ -85,6 +97,7 @@
     So `vlan 1 4u` is not valid anymore.
     Replace it with `vlan 1 4`.
 - Commands
+  - `reset` is now `reboot now`.
   - port zero/`0` is treated as the `CPU_PORT`. #326
   - Many commands don't accept the CPU_PORT anymore. See #334.
     When the CPU_PORT is needed, the command/service will add the CPU_PORT automaticly.

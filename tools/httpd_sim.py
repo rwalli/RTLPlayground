@@ -8,6 +8,8 @@ from threading import Timer
 import time
 import re
 import argparse
+import subprocess
+import sys
 from email.parser import BytesParser
 from email.policy import default
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -90,6 +92,17 @@ uploaded_config = None
 def vprint(string):
     if VERBOSE:
         print(string)
+
+def cli_help(js):
+    """Fill the console help into app.js from the C sources, as the build does."""
+    repo = Path(__file__).resolve().parent.parent
+    src = [str(repo / "cmd_parser.c")] + sorted(str(p) for p in repo.glob("*_cli.c"))
+    r = subprocess.run([sys.executable, str(repo / "tools" / "cli_help.py"), *src],
+                       input=js, capture_output=True)
+    if r.returncode:
+        print(f"httpd_sim: cli_help.py failed: {r.stderr.decode().strip()}")
+        return js
+    return r.stdout
 
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
@@ -208,6 +221,8 @@ class Handler(SimpleHTTPRequestHandler):
             data = target.read_bytes()
         except OSError:
             return self._send(404, b"Not found\n")
+        if target.name == "app.js" and b'"@CLI_HELP@"' in data:
+            data = cli_help(data)
 
         import mimetypes
 
@@ -718,6 +733,34 @@ class Handler(SimpleHTTPRequestHandler):
                     "port": i,
                     "name": "",
                     "permitted": True,
+                    "listening": True,
+                }
+                for i in range(1, PORTS + 1)
+            ],
+            "neighbors": [
+                {
+                    "port": 3,
+                    "chassis": "00:11:22:33:44:55",
+                    "portId": "eth0",
+                    "sysName": "desk-pc",
+                    "portDesc": "onboard nic",
+                    "mgmtAddr": "10.0.0.7",
+                    "caps": 128,
+                    "pvid": 20,
+                    "mtu": 1518,
+                    "agg": 1,
+                    "warn": 3,
+                    "ttl": 117,
+                    "age": 3,
+                }
+            ],
+            "counters": [
+                {
+                    "port": i,
+                    "tx": i * 7,
+                    "rx": 5 if i == 3 else 0,
+                    "discarded": 0,
+                    "ageouts": 0,
                 }
                 for i in range(1, PORTS + 1)
             ],

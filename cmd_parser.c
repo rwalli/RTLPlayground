@@ -917,7 +917,7 @@ void parse_port(void)
 		cmd_error("\nUsage:" \
 					 "\nport <port> [show|on|off]" \
 					 "\nport <port> [10m|100m|1g|2g5|duplex] [half|full]" \
-					 "\nport <port> lldp [block|permit]" \
+					 "\nport <port> lldp [block|permit|ignore|listen]" \
 					 "\nport <port> cabletest [show]" \
 					 "\nport <port> name [custom port name]\n");
 		return;
@@ -958,8 +958,13 @@ void parse_port(void)
 			lldp_logical_port_status &= ~((uint16_t)1 << phy_settings.port);
 		} else if (cmd_compare(3, "permit")) {
 			lldp_logical_port_status |= (uint16_t)1 << phy_settings.port;
+		} else if (cmd_compare(3, "ignore")) {
+			lldp_rx_port_status &= ~((uint16_t)1 << phy_settings.port);
+			lldp_forget_port(phy_settings.port);
+		} else if (cmd_compare(3, "listen")) {
+			lldp_rx_port_status |= (uint16_t)1 << phy_settings.port;
 		} else {
-			cmd_error("Unknown port <port> lldp [block|permit] command\n");
+			cmd_error("Unknown port <port> lldp [block|permit|ignore|listen] command\n");
 		}
 	} else if (port_to_sds_usage(phy_settings.port) == SDS_SFP) {
 		print_string(" is SFP no PHY information available.\n");
@@ -1505,7 +1510,7 @@ void parse_passwd(void)
 		session_init();
 		return;
 	}
-	cmd_error("Missing password\n");
+	cmd_error("passwd <password>\n");
 }
 
 
@@ -1782,7 +1787,7 @@ void parse_session(void)
 		 * 65535; a zero-second timeout is not useful either, so both
 		 * tests are needed. */
 		if (!atoi_short(cmd_words_b[1]) || !atoi_results_short) {
-			cmd_error("Must be 1-65535 s\n");
+			cmd_error("session [<1-65535>]\n");
 			return;
 		}
 		session_timeout = atoi_results_short;
@@ -1881,6 +1886,35 @@ void print_sw_version(void) __banked {
 	write_char('\n');
 }
 
+// reboot [now | in <minutes> | cancel]
+static void parse_reboot(void)
+{
+	if (cmd_words_len == 2 && cmd_compare(1, "now")) {
+		reboot_sec = 2;		// 1..2 s: the reply gets out first
+		reboot_pending = 1;
+		return;
+	}
+	if (cmd_words_len == 3 && cmd_compare(1, "in")
+	    && atoi_short(cmd_words_b[2]) && atoi_results_short
+	    && atoi_results_short <= 1092) {	// 65535 s
+		reboot_sec = atoi_results_short * 60;
+		reboot_pending = 1;
+	} else if (cmd_words_len == 2 && cmd_compare(1, "cancel")) {
+		reboot_pending = 0;
+	} else if (cmd_words_len != 1) {
+		cmd_error("reboot [now | in <minutes> | cancel]\n");
+		return;
+	}
+	if (!reboot_pending) {
+		print_string("No reboot scheduled\n");
+		if (cmd_words_len == 1)
+			print_string("reboot [now | in <minutes> | cancel]\n");
+		return;
+	}
+	print_string("Reboot in ");
+	itoa_short((reboot_sec - 1) / 60 + 1);	// round up
+	print_string(" minute(s)\n");
+}
 
 // Identify command
 void cmd_parser(void) __banked
@@ -1901,9 +1935,8 @@ void cmd_parser(void) __banked
 	print_byte(cmd_words_b[6]); write_char('\n');
 #endif
 	if (cmd_words_len >= 1) {
-		if (cmd_compare(0, "reset")) {
-			print_string("\nRESET\n\n");
-			reset_chip();
+		if (cmd_compare(0, "reboot")) {
+			parse_reboot();
 		} else if (cmd_compare(0, "factory-reset")) {
 			print_string("\nFACTORY RESET\n\n");
 			flash_default_config();
@@ -1912,8 +1945,8 @@ void cmd_parser(void) __banked
 			parse_sfp();
 		} else if (cmd_compare(0, "stat")) {
 			port_stats_print();
-		} else if (cmd_compare(0, "flash") && cmd_words_len == 2) {
-			uint8_t c = cmd_buffer[cmd_words_b[1]];
+		} else if (cmd_compare(0, "flash")) {
+			uint8_t c = cmd_words_len == 2 ? cmd_buffer[cmd_words_b[1]] : 0;
 			if (c == 's') {
 				print_string("\nSECURITY REGISTERS\n");
 				// The following will only show something else than 0xff if it was programmed for a managed switch
@@ -1935,6 +1968,8 @@ void cmd_parser(void) __banked
 			} else if (c == 'u') {
 				print_string("\nUNIQUE ID (note: only 4 bytes are likely correct here!)\n");
 				flash_read_uid();
+			} else {
+				cmd_error("flash s|j|u\n");
 			}
 		} else if (cmd_compare(0, "port")) {
 			parse_port();
@@ -1998,7 +2033,7 @@ void cmd_parser(void) __banked
 					print_string("Setting netmask: ");
 					print_ip(ip); write_char('\n');
 				} else {
-					cmd_error("Invalid IP address\n");
+					cmd_error("netmask <ip-address>\n");
 				}
 			}
 			write_char('\n');
@@ -2131,8 +2166,13 @@ void cmd_parser(void) __banked
 					lldp_shutdown(lldp_logical_port_status);
 				lldp_enabled = 0;
 				trap_rma_set(RTL837X_RMA0E_CONF, RTL837X_RMA_ACT_FORWARD);
+				lldp_init();
+			} else if (cmd_compare(1, "show")) {
+				lldp_show();
+			} else if (cmd_compare(1, "counters")) {
+				lldp_counters();
 			} else {
-				cmd_error("Usage: lldp on|off\n");
+				cmd_error("Usage: lldp [on|off|show|counters]\n");
 			}
 		}
 		else {

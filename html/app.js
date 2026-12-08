@@ -73,6 +73,7 @@ var LANG = {
         i_temp: "Temperature",
         i_flash: "Flash",
         i_syslog: "Syslog",
+        i_lldp: "LLDP neighbours",
         p_state: "State",
         p_disabled: "disabled",
         p_up: "up",
@@ -148,6 +149,7 @@ var LANG = {
         lldp_title: "Service Status",
         lldp_portname: "Name",
         lldp_enable: "Send Frames",
+        lldp_listen: "Receive",
         stp_pcs: "Path cost",
         stp_pcs_long: "Long (32 bit)",
         stp_pcs_short: "Short (16 bit)",
@@ -167,6 +169,27 @@ var LANG = {
         stp_ctrx: "TC received",
         stp_cttx: "TC sent",
         stp_cage: "Last BPDU [s]",
+        lldp_c_tx: "TX",
+        lldp_c_rx: "RX",
+        lldp_c_disc: "Discarded",
+        lldp_c_age: "Age-outs",
+        lldp_nb_title: "Neighbours",
+        lldp_nb_chassis: "Chassis ID",
+        lldp_nb_portid: "Port ID",
+        lldp_nb_sysname: "System Name",
+        lldp_nb_portdesc: "Port Description",
+        lldp_nb_addr: "Address",
+        lldp_nb_caps: "Capabilities",
+        lldp_nb_pvid: "PVID",
+        lldp_nb_mtu: "MTU",
+        lldp_nb_lag: "LAG",
+        lldp_nb_warn: "Warnings",
+        lldp_w_mtu: "MTU larger than ours",
+        lldp_w_lag: "LAG only on one side",
+        lldp_w_dup: "same neighbour on another port",
+        lldp_nb_ttl: "TTL",
+        lldp_nb_seen: "Last seen",
+        lldp_s_ago: "{s} s ago",
         st_title: "Port statistics",
         st_h: "totals since boot",
         st_txg: "TX good",
@@ -298,7 +321,7 @@ var LANG = {
         sy_pw_note: "Takes effect immediately; save to flash to keep it after reboot.",
         sy_console: "Console",
         sy_cmd: "CLI command...",
-        sy_send: "Send",
+        sy_big: "Enlarge",
         sy_startup: "Startup configuration",
         sy_replayed: "replayed on every boot",
         sy_reload: "Reload from flash",
@@ -630,7 +653,7 @@ var LANG = {
         sy_pw_note: "即時に反映されます。再起動後も保持するにはフラッシュに保存してください。",
         sy_console: "コンソール",
         sy_cmd: "CLI コマンド...",
-        sy_send: "送信",
+        sy_big: "拡大",
         sy_startup: "起動設定",
         sy_replayed: "起動のたびに再実行されます",
         sy_reload: "フラッシュから再読み込み",
@@ -994,7 +1017,7 @@ var LANG = {
         sy_pw_note: "立即生效；如需重启后保留请保存到 Flash。",
         sy_console: "控制台",
         sy_cmd: "CLI 命令...",
-        sy_send: "发送",
+        sy_big: "放大",
         sy_startup: "启动配置",
         sy_replayed: "每次启动时重新执行",
         sy_reload: "从 Flash 重新读取",
@@ -1325,7 +1348,7 @@ var LANG = {
         sy_pw_note: "Toma efecto inmediatamente; guarda en flash para conservarla tras el reinicio.",
         sy_console: "Consola",
         sy_cmd: "Comando de CLI...",
-        sy_send: "Enviar",
+        sy_big: "Ampliar",
         sy_startup: "Configuración de inicio",
         sy_replayed: "reaplicada en cada arranque",
         sy_reload: "Recargar desde flash",
@@ -1772,7 +1795,7 @@ var LANG = {
         sy_pw_note: "Prends effet immédiatement; Sauvegardez en flash afin de conserver la configuration lors du redémarrage.",
         sy_console: "Console",
         sy_cmd: "Ligne de commande...",
-        sy_send: "Envoyer",
+        sy_big: "Agrandir",
         sy_startup: "Configuration de démarrage",
         sy_replayed: "Rejouée à chaque redémarrage",
         sy_reload: "Recharger depuis la mémoire flash",
@@ -2161,7 +2184,7 @@ var LANG = {
         sy_pw_note: "Wirkt sofort; im Flash speichern, damit es nach einem Neustart erhalten bleibt.",
         sy_console: "Konsole",
         sy_cmd: "CLI-Befehl...",
-        sy_send: "Senden",
+        sy_big: "Vergrößern",
         sy_startup: "Startkonfiguration",
         sy_replayed: "wird bei jedem Start ausgeführt",
         sy_reload: "Aus dem Flash neu laden",
@@ -2435,7 +2458,7 @@ var CONF_CMDS = [
     /^ingress(\s+\d+[tua])+$/, /^ingress\s+[tua]$/,
     /^port\s+\d+\s+(10m|100m|1g|2g5|5g|10g|auto|on|off)(\s+(half|full))?$/,
     /^port\s+\d+\s+name(\s+\S+)?$/,
-    /^port\s+\d+\s+lldp\s+(permit|block)+$/,
+    /^port\s+\d+\s+lldp\s+(permit|block|listen|ignore)$/,
     /^eee\s+(on|off)(\s+\d+)?(\s+(100m|1g|2g5))?$/,
     /^mirror(\s+\d+)(\s+\d+[tr]?)+$/, /^mirror\s+off$/,
     /^lag\s+[1-4](\s+\d+)+$/, /^lag\s+[1-4]\s+d$/,
@@ -2959,7 +2982,8 @@ function renderInfo() {
         ["i_pcb", "pcb_ver"],
         ["i_temp", "chip_temp"],
         ["i_flash", "flash_size"],
-        ["i_syslog", "syslog_server"]
+        ["i_syslog", "syslog_server"],
+        ["i_lldp", "lldp_neighbors"]
     ];
     var tb = $("sysinfo");
     tb.innerHTML = "";
@@ -3153,11 +3177,32 @@ function applyPort(i) {
     }
     postCmds(cmds).catch(function() {});
 }
+var lldpTipT = 0;
+
+function portsLldp() {
+    lldpTipT = Date.now();
+    return getJSON("/lldp.json").then(function(s) {
+        var tip = {};
+        (s.neighbors || []).forEach(function(n) {
+            tip[n.port] = (tip[n.port] ? tip[n.port] + "\n" : "") + (n.sysName || n.chassis) + " (" + n.portId + ")";
+        });
+        S.ports.forEach(function(p) {
+            var el = $("plink" + (p.port - 1));
+            if (el) el.title = tip[p.port] ? "LLDP: " + tip[p.port] : "";
+        });
+    }).catch(function() {});
+}
 tabHooks.ports = {
     enter: function() {
-        needPorts(buildPorts)
+        needPorts(function() {
+            buildPorts();
+            portsLldp()
+        })
     },
-    status: portsStatus,
+    status: function() {
+        portsStatus();
+        if (Date.now() - lldpTipT > 30000) portsLldp()
+    },
 };
 
 var STP_PF = {
@@ -4540,11 +4585,34 @@ tabHooks.lag = {
     }
 };
 
+var LLDP_CAPS = [
+    [1, "Other"],
+    [2, "Repeater"],
+    [4, "Bridge"],
+    [8, "WLAN AP"],
+    [16, "Router"],
+    [32, "Telephone"],
+    [64, "DOCSIS"],
+    [128, "Station"]
+];
+
+function lldpCaps(c) {
+    return LLDP_CAPS.filter(function(x) {
+        return c & x[0]
+    }).map(function(x) {
+        return x[1]
+    }).join(", ")
+}
+
 function lldpLoad() {
     return getJSON("/lldp.json").then(function(s) {
         $("lldp_en").checked = s.on;
         var tb = $("lldp_table").tBodies[0];
         tb.innerHTML = "";
+        var cnt = {};
+        (s.counters || []).forEach(function(c) {
+            cnt[c.port] = c
+        });
         byPort(s.portStatus).forEach(function(p) {
             var tr = tb.insertRow();
             tr.insertCell().textContent = p.port;
@@ -4564,6 +4632,63 @@ function lldpLoad() {
             ]);
             sw.firstChild.checked = p.permitted;
             tr.insertCell().appendChild(sw);
+            var rx = h("label", {
+                class: "switch"
+            }, [
+                h("input", {
+                    type: "checkbox",
+                    onchange: function() {
+                        postCmd("port " + p.port + " lldp " + (this.checked ? "listen" : "ignore"))
+                            .then(function() {
+                                setTimeout(lldpLoad, 300)
+                            }).catch(function() {});
+                    }
+                }), h("i")
+            ]);
+            rx.firstChild.checked = p.listening;
+            tr.insertCell().appendChild(rx);
+            var c = cnt[p.port] || {};
+            ["tx", "rx", "discarded", "ageouts"].forEach(function(k) {
+                tr.insertCell().textContent = c[k] == null ? "-" : c[k]
+            });
+        });
+        var nb = $("lldp_nb_table").tBodies[0];
+        nb.innerHTML = "";
+        (s.neighbors || []).sort(function(a, b) {
+            return a.port - b.port
+        }).forEach(function(n) {
+            var tr = nb.insertRow();
+            tr.insertCell().textContent = n.port;
+            tr.insertCell().textContent = n.chassis;
+            tr.insertCell().textContent = n.portId;
+            tr.insertCell().textContent = n.sysName;
+            tr.insertCell().textContent = n.portDesc || "";
+            var ac = tr.insertCell();
+            if (n.mgmtAddr) ac.appendChild(h("a", {
+                href: "http://" + n.mgmtAddr,
+                target: "_blank",
+                rel: "noopener",
+                text: n.mgmtAddr
+            }));
+            tr.insertCell().textContent = lldpCaps(n.caps);
+            tr.insertCell().textContent = n.pvid || "-";
+            tr.insertCell().textContent = n.mtu || "-";
+            tr.insertCell().textContent = n.agg ? (n.agg === 2 ? t("c_yes") : t("c_no")) : "-";
+            var wc = tr.insertCell();
+            [
+                [1, "lldp_w_mtu"],
+                [2, "lldp_w_lag"],
+                [4, "lldp_w_dup"]
+            ].forEach(function(w) {
+                if (n.warn & w[0]) wc.appendChild(h("span", {
+                    class: "badge bad",
+                    text: t(w[1])
+                }));
+            });
+            tr.insertCell().textContent = n.ttl;
+            tr.insertCell().textContent = t("lldp_s_ago", {
+                s: n.age
+            });
         });
     });
 }
@@ -4574,8 +4699,14 @@ $("lldp_en").addEventListener("change", function() {
         el.checked = !el.checked
     });
 });
+var lldpPoller = new Poller(lldpLoad, 5000);
 tabHooks.lldp = {
-    enter: lldpLoad
+    enter: function() {
+        lldpPoller.start()
+    },
+    leave: function() {
+        lldpPoller.stop()
+    }
 };
 
 function eeeLoad() {
@@ -4957,30 +5088,90 @@ $("sy-pwapply").addEventListener("click", function() {
         }).catch(function() {});
     });
 });
-$("sy-send").addEventListener("click", sysConsole);
+var syHist = [], syIdx = 0, syDraft = "";
+// filled from the C sources by tools/cli_help.py
+var SY_HELP = "@CLI_HELP@", SY_WORDS = "@CLI_WORDS@";
+$("sy-term").addEventListener("click", function() {
+    if (!getSelection().toString()) $("sy-cmd").focus();
+});
+$("sy-big").addEventListener("click", function() {
+    var c = $("sy-concard");
+    if (c.classList.toggle("big")) c.scrollIntoView({block: "start"});
+});
 $("sy-cmd").addEventListener("keydown", function(e) {
-    if (e.key === "Enter") sysConsole()
+    if (e.key === "Enter") return sysConsole();
+    if (e.key === "Tab" || e.key === "?") {
+        e.preventDefault();
+        if (e.key === "Tab") syComplete(this);
+        else syHelp(this.value.trim().split(/\s+/)[0]);
+        return;
+    }
+    var d = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0, n = syIdx + d;
+    if (!d) return;
+    e.preventDefault();
+    if (n < 0 || n > syHist.length) return;
+    if (syIdx === syHist.length) syDraft = this.value;
+    this.value = (syIdx = n) < syHist.length ? syHist[n] : syDraft;
 });
 
 function sysConsole() {
     var c = $("sy-cmd").value.trim();
     if (!c) return;
-    var out = $("sy-cout");
+    if (syHist[syHist.length - 1] !== c) syHist.push(c);
+    syIdx = syHist.length;
+    syOut("> " + c);
     api("/cmd", {
         method: "POST",
         body: c
     }).then(function(r) {
-        var body = r.body.replace(/\s+$/, "");
-        out.textContent += "> " + c + "\n";
-        if (body) out.textContent += body + "\n";
-        else out.textContent += (r.ok ? "OK" : "ERROR " + r.status) + "\n";
-        if (out.textContent.length > 20000) out.textContent = out.textContent.slice(-16000);
-        out.scrollTop = out.scrollHeight;
+        syOut(r.body.replace(/\s+$/, "") || (r.ok ? "OK" : "ERROR " + r.status));
         if (r.ok && isConfCmd(c)) setDirty(true);
-    }).catch(function(e) {
-        out.textContent += "> " + c + "\n" + e + "\n"
-    });
+    }).catch(syOut);
     $("sy-cmd").value = "";
+}
+
+function syOut(s) {
+    var out = $("sy-cout"), term = $("sy-term");
+    out.textContent += s + "\n";
+    if (out.textContent.length > 20000) out.textContent = out.textContent.slice(-16000);
+    term.scrollTop = term.scrollHeight;
+}
+
+function syHelp(w) {
+    var h = typeof SY_HELP === "object" ? SY_HELP : {},
+        t = w ? Object.keys(h).filter(function(k) {
+            return k.indexOf(w) === 0
+        }).map(function(k) {
+            return h[k]
+        }).join("\n") : Object.keys(h).join(" ");
+    if (t) syOut(t);
+}
+
+// words at position i: those under the word before if it has any; none after
+// another keyword; else (after a value like a port) the ones under no keyword
+function syWords(ws, i, prev) {
+    var lv = ws[i - 1] || {}, up = ws[i - 2] || {}, has = Object.prototype.hasOwnProperty;
+    if (has.call(lv, prev)) return lv[prev];
+    return Object.keys(up).some(function(g) {
+        return up[g].indexOf(prev) >= 0
+    }) ? [] : lv[""] || [];
+}
+
+// TAB: complete the last word, list the choices if several, else the help
+function syComplete(el) {
+    var p = el.value.replace(/^\s+/, "").split(/\s+/), i = p.length - 1, w = p[i],
+        ws = (typeof SY_WORDS === "object" ? SY_WORDS : {})[p[0]] || [],
+        c = (i ? syWords(ws, i, p[i - 1]) : Object.keys(typeof SY_HELP === "object" ? SY_HELP : {}))
+        .filter(function(k) {
+            return k.indexOf(w) === 0
+        }), s = c[0];
+    if (!c.length) return syHelp(p[0]);
+    c.forEach(function(k) {
+        while (k.indexOf(s)) s = s.slice(0, -1);
+    });
+    if (c.length === 1) s += " ";
+    if (s.length > w.length) el.value = el.value.slice(0, el.value.length - w.length) + s;
+    else syOut(c.join(" "));
 }
 $("sy-reboot").addEventListener("click", function() {
     confirmModal(t("sy_reboot_q"), S.dirty ? t("sy_reboot_d") : "", function() {
@@ -5167,8 +5358,8 @@ function mergeConf(base, texts) {
                 drop(/^mirror /);
                 return;
             }
-            if ((m = line.match(/^(port \d{1,2} lldp) (permit|block)$/))) {
-                drop(new RegExp("^" + m[1] + " (permit|block)$"));
+            if ((m = line.match(/^(port \d{1,2} lldp) (permit|block|listen|ignore)$/))) {
+                drop(new RegExp("^" + m[1] + " (" + (m[2] === "listen" || m[2] === "ignore" ? "listen|ignore" : "permit|block") + ")$"));
                 conf.push(line);
                 return;
             }
@@ -5560,9 +5751,11 @@ window.addEventListener("hashchange", function() {
     pollInfo().catch(function() {});
     getText("/cmd_log").then(function(x) {
         x = x.replace(/\0[\s\S]*$/, "").trim();
-        if (x && x.split(/\r?\n/).some(function(l) {
-                return isConfCmd(l.trim())
-            })) setDirty(true);
+        syHist = x.split(/\r?\n/).map(function(l) {
+            return l.trim()
+        }).filter(Boolean);
+        syIdx = syHist.length;
+        if (syHist.some(isConfCmd)) setDirty(true);
     }).catch(function() {});
     showTab(id);
 })();
